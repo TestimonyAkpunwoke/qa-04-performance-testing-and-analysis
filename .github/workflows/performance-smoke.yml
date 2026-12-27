@@ -1,0 +1,122 @@
+name: Performance Smoke Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  performance-smoke:
+    name: API and k6 Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      POSTGRES_DB: qa_performance_db
+      POSTGRES_USER: qa_performance_user
+      POSTGRES_PASSWORD: ci_only_password
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: qa_performance_db
+          POSTGRES_USER: qa_performance_user
+          POSTGRES_PASSWORD: ci_only_password
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U qa_performance_user -d qa_performance_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check TypeScript
+        run: npm run typecheck
+
+      - name: Build API
+        run: npm run build
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Initialize database schema
+        run: |
+          PGPASSWORD="$POSTGRES_PASSWORD" psql \
+            -h 127.0.0.1 \
+            -p 5433 \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -v ON_ERROR_STOP=1 \
+            -f database/schema.sql
+
+      - name: Seed database
+        run: |
+          PGPASSWORD="$POSTGRES_PASSWORD" psql \
+            -h 127.0.0.1 \
+            -p 5433 \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -v ON_ERROR_STOP=1 \
+            -f database/seed.sql
+
+      - name: Start booking API
+        run: |
+          npm start > /tmp/booking-api.log 2>&1 &
+          echo $! > /tmp/booking-api.pid
+
+      - name: Wait for API and database
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:3000/health/db; then
+              echo "API and database are ready."
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "API failed to become ready."
+          cat /tmp/booking-api.log
+          exit 1
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: 2.4.0
+
+      - name: Run performance smoke test
+        run: |
+          mkdir -p results/ci-smoke
+
+          k6 run \
+            --summary-export=results/ci-smoke/ci-smoke-summary.json \
+            tests/performance/scripts/smoke.js
+
+      - name: Upload smoke test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-smoke-results
+          path: results/ci-smoke/ci-smoke-summary.json
+          if-no-files-found: ignore
+          retention-days: 30

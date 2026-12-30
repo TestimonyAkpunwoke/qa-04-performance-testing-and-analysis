@@ -1,27 +1,17 @@
-import http from "k6/http";
-import { check, sleep } from "k6";
+import { sleep } from "k6";
+import { runBookingWorkload } from "./helpers/workload.js";
 
 export const options = {
   vus: 10,
   duration: "10m",
   thresholds: {
     http_req_failed: ["rate<0.01"],
-    http_req_duration: ["p(95)<500"]
+    http_req_duration: ["p(95)<100"],
+    checks: ["rate>=0.99"]
   }
 };
 
-const BASE_URL = "http://localhost:3000";
-
 export default function () {
-  const isListRequest = Math.random() < 0.8;
-
-  const response = isListRequest
-    ? http.get(`${BASE_URL}/bookings?limit=20`)
-    : http.get(`${BASE_URL}/bookings/1`);
-
-  check(response, {
-    "booking request returns 200": (r) => r.status === 200
-  });
-
+  runBookingWorkload();
   sleep(1);
 }

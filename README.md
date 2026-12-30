@@ -1,268 +1,477 @@
-# QA-04 — Performance Testing and Analysis
+# QA Project 4: Performance Testing and Analysis
 
-A performance-testing project using **k6, Node.js, TypeScript, Express, PostgreSQL, and Docker**. The project evaluates the performance and reliability of a locally hosted booking API under different workload conditions.
+A practical performance-testing project using k6 to evaluate the responsiveness, reliability, and workload behaviour of a locally deployed Booking API backed by PostgreSQL.
 
-## Project Objectives
+The project demonstrates workload modelling, performance benchmarking, load testing, stress testing, spike testing, endurance testing, automated quality thresholds, and CI smoke testing.
 
-- Establish baseline API performance.
-- Evaluate behaviour under increasing concurrent load.
-- Identify potential performance degradation under stress.
-- Observe behaviour during sudden traffic spikes.
-- Evaluate sustained performance during endurance testing.
-- Define measurable performance thresholds and document findings.
-- Demonstrate how performance smoke testing can be incorporated into CI.
+## 1. Project Objectives
 
-## System Architecture
+The objectives of this project are to:
 
-```mermaid
-flowchart LR
-    A[k6 Load Generator] --> B[Express Booking API]
-    B --> C[PostgreSQL 16]
-    D[Docker / Colima] -. hosts .-> C
+- Establish a measurable performance baseline.
+- Evaluate API responsiveness under increasing workloads.
+- Assess system behaviour during stress and sudden traffic spikes.
+- Evaluate stability during sustained execution.
+- Validate API functionality while generating performance load.
+- Define measurable performance acceptance criteria.
+- Integrate performance smoke testing into GitHub Actions.
+- Preserve test evidence and document engineering limitations.
+
+## 2. System Architecture
+
+The system under test consists of:
+
+- Express and TypeScript Booking API.
+- PostgreSQL 16 database.
+- 10,000 seeded synthetic booking records.
+- PostgreSQL connection pool configured with a maximum of 10 connections.
+- k6 performance-testing engine.
+
+### Architecture flow
+
+```text
+                  k6 Test Runner
+                        |
+                        |
+             HTTP workload generation
+                        |
+                        v
+                Express Booking API
+                   Port 3000
+                        |
+                        |
+                PostgreSQL Pool
+                        |
+                        v
+                 PostgreSQL 16
+                   Port 5433
+                        |
+                        v
+                 Booking Database
+                  10,000 records
 ```
 
-The API exposes booking endpoints and communicates with PostgreSQL through a connection pool. k6 generates HTTP traffic and collects performance metrics.
+The application and database run locally using Docker/Colima for the PostgreSQL environment.
 
-## Technology Stack
+## 3. Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| k6 | Performance and load testing |
-| Node.js | API runtime |
+| Node.js | Runtime |
+| Express | API framework |
 | TypeScript | Application implementation |
-| Express | HTTP API framework |
 | PostgreSQL 16 | Relational database |
-| Docker Compose | Database environment |
-| Git and GitHub | Version control and portfolio evidence |
+| Docker Compose | Database container orchestration |
+| Colima | Local container runtime |
+| k6 2.4.0 | Performance testing |
+| GitHub Actions | CI automation |
+| macOS Sequoia | Local test environment |
 
-## Test Environment
+### Test environment
 
+- Machine: MacBook Pro 2019 Intel
+- Architecture: x86_64
+- Memory: 16 GB RAM
 - Operating system: macOS Sequoia 15.8.3
-- Architecture: Intel x86_64
-- API: Express / TypeScript, port `3000`
-- Database: PostgreSQL 16, host port `5433`
-- Dataset: 10,000 synthetic bookings
-- PostgreSQL connection pool: maximum 10 connections
-- k6 version: 2.4.0
+- API port: 3000
+- PostgreSQL host port: 5433
+- Database records: 10,000 synthetic bookings
 
-The performance tests were executed against a local environment. Results are specific to this environment and should not be interpreted as production capacity measurements.
+These results represent a local development benchmark, not a production infrastructure benchmark.
 
-## API Capabilities
+## 4. API Capabilities
 
-The booking API supports:
+The Booking API supports:
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health` | API health check |
-| GET | `/health/db` | Database health check |
-| GET | `/bookings` | Retrieve paginated bookings |
-| GET | `/bookings/:id` | Retrieve a booking |
-| POST | `/bookings` | Create a booking |
-| PUT | `/bookings/:id` | Replace a booking |
-| PATCH | `/bookings/:id` | Update booking fields |
-| DELETE | `/bookings/:id` | Delete a booking |
+| GET | `/health` | Application health |
+| GET | `/health/db` | Database connectivity |
+| GET | `/bookings` | Paginated booking retrieval |
+| GET | `/bookings/:id` | Retrieve individual booking |
+| POST | `/bookings` | Create booking |
+| PUT | `/bookings/:id` | Replace booking |
+| PATCH | `/bookings/:id` | Partially update booking |
+| DELETE | `/bookings/:id` | Delete booking |
 
-The API uses parameterized SQL queries and validates incoming booking data.
+The list endpoint supports pagination using `limit` and `offset`.
 
-## Performance Test Profiles
+## 5. Workload Design
 
-| Test | Workload | Purpose |
+The revised workload uses a mixed API workload rather than testing only read operations.
+
+### Request distribution
+
+| Operation | Workload share |
+|---|---:|
+| Paginated booking list | 80% |
+| Individual booking retrieval | 10% |
+| Booking creation and deletion | 10% |
+
+The write workload creates a booking, validates the response, and deletes the created booking.
+
+This provides coverage of read and write behaviour while keeping the test data reasonably controlled.
+
+### Workload profiles
+
+| Test | Configuration | Purpose |
 |---|---|---|
-| Smoke | 1 VU, 30 seconds | Verify basic performance-test readiness |
-| Baseline | 1 VU, 1 minute | Establish a reference measurement |
-| Load | Up to 50 VUs, 5 minutes | Evaluate expected increasing load |
-| Stress | Up to 150 VUs, 5 minutes | Evaluate behaviour under heavier load |
-| Spike | 5 to 150 VUs | Observe response to sudden traffic increases |
-| Endurance | 10 VUs, 10 minutes | Observe sustained workload behaviour |
+| Smoke | 1 VU, 30 seconds | Rapid functional and performance verification |
+| Baseline | 1 VU, 1 minute, 1-second think time | Establish normal-load performance |
+| Load | Arrival rate ramps from 10 to 60 iterations/second | Evaluate increasing expected traffic |
+| Stress | Arrival rate ramps from 20 to 200 iterations/second | Evaluate behaviour under aggressive load |
+| Spike | Arrival rate rises from 20 to 150 iterations/second | Evaluate response to sudden traffic increases |
+| Endurance | 10 VUs, 10 minutes, 1-second think time | Evaluate sustained stability |
 
-The baseline, load, stress, spike, and endurance profiles use an 80% booking-list and 20% booking-detail workload. The smoke profile uses a 50/50 distribution.
+**Important workload distinction:** Load, stress, and spike use the `ramping-arrival-rate` executor. Their targets represent iterations per second, not concurrent virtual users.
 
-A virtual user (VU) represents a simulated user executing the test workload.
+The smoke profile runs continuously without a think-time delay. It is a rapid local test, not a realistic end-user behaviour simulation.
 
-## Performance Results
+## 6. Performance Acceptance Criteria
 
-| Test | Peak VUs | Requests | p95 response time | Failed requests |
-|---|---:|---:|---:|---:|
-| Smoke | 1 | 60 | 7.56 ms | 0% |
-| Baseline | 1 | 60 | 6.65 ms | 0% |
-| Load | 50 | 7,592 | 10.05 ms | 0% |
-| Stress | 150 | 29,092 | 11.10 ms | 0% |
-| Spike | 150 | 10,850 | 10.99 ms | 0% |
-| Endurance | 10 | 5,962 | 9.47 ms | 0% |
+The revised workload uses the following thresholds:
 
-Across the five archived JSON summaries, **53,556 requests** were processed. All recorded checks passed, and no failed HTTP requests were observed.
+| Metric | Acceptance criterion |
+|---|---|
+| HTTP request failure rate | Below 1% |
+| HTTP request duration p95 | Below 100 ms |
+| Check success rate | At least 99% |
 
-The smoke test also completed successfully, based on its terminal output. It does not currently have an archived JSON summary.
+These thresholds are project-level acceptance criteria for the local test environment. They are not production service-level objectives.
 
-### Acceptance Thresholds
+## 7. Revised Performance Results
 
-| Metric | Target | Result |
-|---|---:|---|
-| p95 response time | Below 500 ms | Passed |
-| HTTP failure rate | Below 1% | Passed |
-| Check success rate | At least 99% | Passed |
-| p99 response time | Below 1,000 ms | Not independently verified in the archived summaries |
+The following results were collected after introducing the mixed workload.
 
-The k6 scripts enforce the p95 response-time and HTTP failure-rate thresholds. Check success is evaluated from the recorded results. The archived summaries did not include p99 values, so no p99 pass is claimed.
+| Test | HTTP requests | Requests/sec | p95 latency | HTTP failures | Check success |
+|---|---:|---:|---:|---:|---:|
+| Smoke | 11,918 | 397.25 | 3.06 ms | 0% | 100% |
+| Baseline | 68 | 1.13 | 5.81 ms | 0% | 100% |
+| Load | 12,007 | 40.02 | 5.37 ms | 0% | 100% |
+| Stress | 30,366 | 112.46 | 4.54 ms | 0% | 100% |
+| Spike | 13,089 | 93.49 | 4.57 ms | 0% | 100% |
+| Endurance | 6,555 | 10.91 | 7.60 ms | 0% | 100% |
 
-## Performance Analysis and Key Findings
+### Key observations
 
-1. **Response-time consistency:** Observed p95 response times remained low across all completed test profiles. The highest recorded p95 was 11.10 ms during stress testing.
-2. **Request reliability:** No failed HTTP requests were recorded in the five archived summaries.
-3. **Functional checks:** All recorded k6 checks passed.
-4. **Concurrency behaviour:** The API maintained the configured performance thresholds at workloads reaching 150 virtual users.
-5. **Saturation assessment:** The tests did not identify a saturation point within the tested workload range. This does not establish the maximum capacity of the application.
+- All six tests recorded zero failed HTTP requests.
+- All six tests achieved 100% successful checks.
+- All six tests satisfied the configured p95 latency limit.
+- The highest observed p95 latency was 7.60 ms during endurance testing.
+- The stress test generated approximately 112.46 HTTP requests per second on average across its full execution.
+- The spike test generated approximately 93.49 HTTP requests per second on average across its full execution.
 
-The results suggest that the API handled the documented local workloads consistently. However, the absence of failures does not prove the absence of performance bottlenecks.
+The average throughput values include ramp-up, hold, and ramp-down stages. They should not be interpreted as the peak configured arrival rates.
 
-## Repository Structure
+### Historical workload comparison
+
+Earlier test results are preserved in:
+
+`results/archive/legacy-think-time/`
+
+These represent the previous workload design and should not be directly compared with the revised workload as though the two tests used identical conditions.
+
+The historical results are retained for traceability, not as the current benchmark.
+
+## 8. Understanding the Results
+
+### Response time
+
+Response time measures how long the API takes to complete a request.
+
+The p95 value represents the response-time boundary below which approximately 95% of measured requests completed.
+
+For example, an observed p95 of 7.60 ms means approximately 95% of requests completed within 7.60 ms during that test.
+
+### Throughput
+
+Throughput measures the number of HTTP requests processed per second.
+
+Higher throughput is useful only when considered alongside response time, errors, and system resource consumption.
+
+### Checks
+
+Checks validate expected API behaviour, including:
+
+- HTTP status codes.
+- Response structure.
+- Required booking fields.
+- Booking identifiers.
+- Valid booking prices.
+- Successful creation and deletion.
+
+### Thresholds
+
+Thresholds define measurable pass/fail criteria for a performance test.
+
+A threshold failure causes k6 to return a non-zero exit status, allowing CI to reject an unsuccessful performance run.
+
+## 9. Repository Structure
 
 ```text
 qa-04-performance-testing-and-analysis/
+│
 ├── database/
 │   ├── schema.sql
 │   └── seed.sql
+│
 ├── docs/
-│   ├── performance-test-strategy.md
-│   └── performance-test-report.md
+│   ├── architecture.md
+│   ├── performance-test-report.md
+│   └── performance-test-strategy.md
+│
 ├── results/
+│   ├── archive/
+│   │   └── legacy-think-time/
 │   ├── baseline/
+│   ├── ci-smoke/
+│   ├── endurance/
 │   ├── load/
-│   ├── stress/
 │   ├── spike/
-│   └── endurance/
+│   └── stress/
+│
 ├── src/
 │   ├── api/
 │   │   └── server.ts
 │   └── db/
 │       └── pool.ts
+│
 ├── tests/
 │   └── performance/
 │       └── scripts/
-│           ├── smoke.js
+│           ├── helpers/
+│           │   └── workload.js
 │           ├── baseline.js
+│           ├── endurance.js
 │           ├── load.js
-│           ├── stress.js
+│           ├── smoke.js
 │           ├── spike.js
-│           └── endurance.js
+│           └── stress.js
+│
+├── .github/
+│   └── workflows/
+│       └── performance-smoke.yml
+│
+├── .env.example
 ├── docker-compose.yml
 ├── package.json
+├── package-lock.json
+├── tsconfig.json
 └── README.md
 ```
 
-## Getting Started
+## 10. Getting Started
 
 ### Prerequisites
 
-- Node.js and npm
-- Docker with Docker Compose
-- Colima or another compatible Docker runtime
-- Grafana k6
+Install or configure:
 
-### 1. Clone the Repository
+- Node.js and npm.
+- Docker and Docker Compose.
+- k6.
+- PostgreSQL client tools, if needed for local database inspection.
 
-```bash
-git clone https://github.com/TestimonyAkpunwoke/qa-04-performance-testing-and-analysis.git
-cd qa-04-performance-testing-and-analysis
-```
+### Step 1: Configure environment variables
 
-### 2. Configure Environment Variables
-
-Create a local environment file:
+Copy the example environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Update `.env` with your local PostgreSQL credentials. Do not commit `.env` or publish its contents.
+Edit `.env` and configure the local database credentials.
 
-### 3. Start PostgreSQL
+Do not commit `.env` or expose real credentials in the repository.
+
+### Step 2: Start PostgreSQL
 
 ```bash
 docker compose up -d
 docker compose ps
 ```
 
-Wait until the PostgreSQL container reports healthy.
+### Step 3: Initialize the database
 
-### 4. Install Dependencies
+Load the environment variables into the current terminal:
+
+```bash
+set -a
+source .env
+set +a
+```
+
+Initialize the schema:
+
+```bash
+docker exec -i qa04-postgres \
+  psql -U "$POSTGRES_USER" \
+  -d "$POSTGRES_DB" \
+  -v ON_ERROR_STOP=1 \
+  < database/schema.sql
+```
+
+Load the synthetic booking records:
+
+```bash
+docker exec -i qa04-postgres \
+  psql -U "$POSTGRES_USER" \
+  -d "$POSTGRES_DB" \
+  -v ON_ERROR_STOP=1 \
+  < database/seed.sql
+```
+
+### Step 4: Install dependencies and build
 
 ```bash
 npm ci
+npm run typecheck
+npm run build
 ```
 
-### 5. Build and Start the API
+### Step 5: Start the API
 
 ```bash
-npm run build
-npm run dev
+npm start
 ```
 
-The API should be available at `http://localhost:3000`.
+Keep the API terminal running.
 
-### 6. Verify the Services
+### Step 6: Verify the application
 
-In another terminal:
+Open another terminal:
 
 ```bash
 curl -i http://localhost:3000/health
+```
+
+```bash
 curl -i http://localhost:3000/health/db
 ```
 
 Both endpoints should return HTTP 200.
 
-### 7. Run Performance Tests
-
-Run individual test profiles from the project root:
+Verify the booking list:
 
 ```bash
-k6 run tests/performance/scripts/smoke.js
-
-k6 run --summary-export=results/baseline/baseline-summary.json tests/performance/scripts/baseline.js
-
-k6 run --summary-export=results/load/load-summary.json tests/performance/scripts/load.js
-
-k6 run --summary-export=results/stress/stress-summary.json tests/performance/scripts/stress.js
-
-k6 run --summary-export=results/spike/spike-summary.json tests/performance/scripts/spike.js
-
-k6 run --summary-export=results/endurance/endurance-summary.json tests/performance/scripts/endurance.js
+curl "http://localhost:3000/bookings?limit=2"
 ```
 
-The summary-export paths above correspond to the archived test results. The smoke run was recorded from terminal output and does not currently have an archived JSON summary.
+## 11. Running Performance Tests
 
-## Documentation and Evidence
+Run the tests from the repository root.
 
-- [Performance Test Strategy](docs/performance-test-strategy.md)
-- [Performance Test Report](docs/performance-test-report.md)
-- [Performance Test Scripts](tests/performance/scripts/)
-- [Archived Performance Results](results/)
+### Smoke
 
-The test strategy documents workload design, execution profiles, acceptance criteria, and risks. The final report provides detailed results, interpretation, resource observations, recommendations, and limitations.
+```bash
+k6 run \
+  --summary-export=results/ci-smoke/ci-smoke-summary.json \
+  tests/performance/scripts/smoke.js
+```
 
-## Limitations and Future Improvements
+### Baseline
 
-### Limitations
+```bash
+k6 run \
+  --summary-export=results/baseline/baseline-summary.json \
+  tests/performance/scripts/baseline.js
+```
 
-- The tests ran locally, not against production infrastructure.
-- The load generator and system under test shared the same host, which may influence measurements.
-- The workload and dataset were synthetic.
-- Resource monitoring was based on post-test snapshots rather than continuous time-series collection.
-- Aggregate spike and endurance summaries cannot independently establish recovery behaviour or memory stability over time.
-- The tested workload was predominantly read-only.
-- The test runs did not identify the application's saturation point.
+### Load
 
-### Future Improvements
+```bash
+k6 run \
+  --summary-export=results/load/load-summary.json \
+  tests/performance/scripts/load.js
+```
 
-- Introduce continuous CPU, memory, and database monitoring.
-- Add write-heavy and mixed read/write workloads.
-- Evaluate larger datasets and different database connection-pool configurations.
-- Perform query-plan analysis using `EXPLAIN ANALYZE`.
-- Capture time-series response-time and resource metrics during spike recovery and endurance testing.
-- Extend testing against production-like infrastructure and representative service-level objectives.
+### Stress
 
-## Conclusion
+```bash
+k6 run \
+  --summary-export=results/stress/stress-summary.json \
+  tests/performance/scripts/stress.js
+```
 
-This project demonstrates a structured performance-testing process: defining a strategy, building a controlled system under test, designing multiple workload profiles, collecting measurable results, evaluating thresholds, and documenting findings and limitations.
+### Spike
 
-The results indicate that the local booking API performed consistently within the tested workload range. Further testing and production-like infrastructure would be required before making capacity or scalability claims about a deployed system.
+```bash
+k6 run \
+  --summary-export=results/spike/spike-summary.json \
+  tests/performance/scripts/spike.js
+```
+
+### Endurance
+
+```bash
+k6 run \
+  --summary-export=results/endurance/endurance-summary.json \
+  tests/performance/scripts/endurance.js
+```
+
+A test should be treated as successful only when its configured thresholds pass.
+
+## 12. Continuous Integration
+
+The repository includes a GitHub Actions workflow:
+
+`.github/workflows/performance-smoke.yml`
+
+The workflow is designed to:
+
+1. Check out the repository.
+2. Set up Node.js.
+3. Start PostgreSQL as a service.
+4. Initialize the database schema and synthetic data.
+5. Build the API.
+6. Start the API.
+7. Wait for database health verification.
+8. Execute the k6 smoke test.
+9. Upload the smoke summary as a workflow artifact.
+
+The artifact is named:
+
+`performance-smoke-results`
+
+Artifact retention is configured for 30 days.
+
+The local smoke run has passed its configured thresholds. The revised scripts still require a fresh GitHub Actions execution after being committed to verify the updated CI workflow against the revised workload.
+
+## 13. Limitations
+
+The project has several limitations:
+
+- Tests run on a local development machine.
+- Docker/Colima resource allocation influences the observed results.
+- Synthetic data does not represent every production data distribution.
+- The mixed workload remains predominantly read-oriented.
+- The smoke test uses continuous execution without realistic user think time.
+- The results do not establish production capacity.
+- A confirmed saturation point has not been identified.
+- Detailed time-series CPU, memory, and database resource measurements are not sufficient to establish all possible bottlenecks.
+- The revised and historical workloads use different workload models.
+
+These limitations should be considered when interpreting the results.
+
+## 14. Future Improvements
+
+Potential extensions include:
+
+- Add more realistic user think-time distributions.
+- Expand write-heavy and mixed transaction scenarios.
+- Increase dataset sizes and evaluate query performance.
+- Capture CPU, memory, connection-pool, and database metrics over time.
+- Run tests on a dedicated remote environment.
+- Identify the system's breaking point through controlled capacity testing.
+- Establish production-oriented SLOs.
+- Add historical performance trend comparisons.
+- Integrate performance regression detection into CI.
+
+## 15. Conclusion
+
+This project demonstrates an end-to-end performance-testing approach for a TypeScript Booking API backed by PostgreSQL.
+
+It covers baseline, load, stress, spike, endurance, and smoke testing; combines functional checks with performance thresholds; preserves machine-readable evidence; and provides a foundation for automated performance validation through GitHub Actions.
+
+The revised tests recorded zero HTTP failures and 100% successful checks, with p95 response times below the configured 100 ms acceptance threshold.
+
+The results provide a useful local performance benchmark while clearly documenting the limitations of the test environment and workload model.

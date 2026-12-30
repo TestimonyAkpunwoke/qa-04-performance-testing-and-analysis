@@ -1,73 +1,5 @@
 {
-    "root_group": {
-        "id": "d41d8cd98f00b204e9800998ecf8427e",
-        "groups": {},
-        "checks": {
-            "booking request returns 200": {
-                "path": "::booking request returns 200",
-                "id": "92879607e43008aeb9035ab2215d8b57",
-                "passes": 60,
-                "fails": 0,
-                "name": "booking request returns 200"
-            }
-        },
-        "name": "",
-        "path": ""
-    },
     "metrics": {
-        "http_reqs": {
-            "count": 60,
-            "rate": 0.9917073923703686
-        },
-        "checks": {
-            "passes": 60,
-            "fails": 0,
-            "value": 1
-        },
-        "http_req_duration{expected_response:true}": {
-            "max": 42.679,
-            "p(90)": 5.701700000000001,
-            "p(95)": 6.651149999999994,
-            "avg": 5.442599999999999,
-            "min": 2.47,
-            "med": 4.611
-        },
-        "http_req_sending": {
-            "max": 0.169,
-            "p(90)": 0.0434,
-            "p(95)": 0.061549999999999966,
-            "avg": 0.030033333333333318,
-            "min": 0.013,
-            "med": 0.025500000000000002
-        },
-        "http_req_failed": {
-            "passes": 0,
-            "fails": 60,
-            "thresholds": {
-                "rate<0.01": false
-            },
-            "value": 0
-        },
-        "http_req_blocked": {
-            "min": 0.003,
-            "med": 0.007,
-            "max": 5.564,
-            "p(90)": 0.01,
-            "p(95)": 0.012,
-            "avg": 0.09968333333333325
-        },
-        "http_req_receiving": {
-            "avg": 0.10318333333333336,
-            "min": 0.055,
-            "med": 0.089,
-            "max": 0.468,
-            "p(90)": 0.13860000000000003,
-            "p(95)": 0.16305
-        },
-        "data_received": {
-            "count": 221175,
-            "rate": 3655.681375125271
-        },
         "http_req_tls_handshaking": {
             "avg": 0,
             "min": 0,
@@ -76,58 +8,227 @@
             "p(90)": 0,
             "p(95)": 0
         },
-        "data_sent": {
-            "count": 5143,
-            "rate": 85.0058519826801
-        },
-        "http_req_duration": {
-            "avg": 5.442599999999999,
-            "min": 2.47,
-            "med": 4.611,
-            "max": 42.679,
-            "p(90)": 5.701700000000001,
-            "p(95)": 6.651149999999994,
-            "thresholds": {
-                "p(95)<500": false
-            }
-        },
-        "http_req_connecting": {
-            "max": 0.482,
-            "p(90)": 0,
-            "p(95)": 0,
-            "avg": 0.008033333333333333,
-            "min": 0,
-            "med": 0
-        },
-        "vus": {
-            "max": 1,
-            "value": 1,
-            "min": 1
-        },
-        "http_req_waiting": {
-            "avg": 5.309383333333335,
-            "min": 2.378,
-            "med": 4.4559999999999995,
-            "max": 42.481,
-            "p(90)": 5.4596,
-            "p(95)": 6.522799999999995
-        },
-        "vus_max": {
-            "max": 1,
-            "value": 1,
-            "min": 1
+        "data_received": {
+            "count": 218340,
+            "rate": 3616.701887574174
         },
         "iterations": {
             "count": 60,
-            "rate": 0.9917073923703686
+            "rate": 0.9938724615482754
+        },
+        "http_req_connecting": {
+            "avg": 0.005941176470588235,
+            "min": 0,
+            "med": 0,
+            "max": 0.404,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 4.297735294117646,
+            "min": 2.508,
+            "med": 3.79,
+            "max": 28.166,
+            "p(90)": 5.123,
+            "p(95)": 5.806699999999999
+        },
+        "http_req_receiving": {
+            "p(95)": 0.16394999999999993,
+            "avg": 0.08236764705882353,
+            "min": 0.026,
+            "med": 0.07050000000000001,
+            "max": 0.48,
+            "p(90)": 0.11530000000000004
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 68,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_waiting": {
+            "avg": 4.191455882352941,
+            "min": 2.471,
+            "med": 3.695,
+            "max": 27.928,
+            "p(90)": 4.9867,
+            "p(95)": 5.6765
+        },
+        "http_req_sending": {
+            "avg": 0.023911764705882355,
+            "min": 0.01,
+            "med": 0.02,
+            "max": 0.093,
+            "p(90)": 0.043200000000000016,
+            "p(95)": 0.05419999999999999
+        },
+        "checks": {
+            "passes": 261,
+            "fails": 0,
+            "thresholds": {
+                "rate>=0.99": false
+            },
+            "value": 1
+        },
+        "http_req_duration": {
+            "avg": 4.297735294117646,
+            "min": 2.508,
+            "med": 3.79,
+            "max": 28.166,
+            "p(90)": 5.123,
+            "p(95)": 5.806699999999999,
+            "thresholds": {
+                "p(95)<100": false
+            }
+        },
+        "vus": {
+            "min": 1,
+            "max": 1,
+            "value": 1
         },
         "iteration_duration": {
-            "med": 1005.2947145,
-            "max": 1088.729734,
-            "p(90)": 1007.2126194,
-            "p(95)": 1032.7702649999999,
-            "avg": 1008.3240473666665,
-            "min": 1003.257503
+            "avg": 1006.1120381499999,
+            "min": 1003.18976,
+            "med": 1004.9086485,
+            "max": 1033.317802,
+            "p(90)": 1008.2585861,
+            "p(95)": 1009.6238646
+        },
+        "http_reqs": {
+            "count": 68,
+            "rate": 1.126388789754712
+        },
+        "vus_max": {
+            "value": 1,
+            "min": 1,
+            "max": 1
+        },
+        "http_req_blocked": {
+            "p(95)": 0.007,
+            "avg": 0.040705882352941085,
+            "min": 0.003,
+            "med": 0.0055,
+            "max": 2.403,
+            "p(90)": 0.007
+        },
+        "data_sent": {
+            "count": 8073,
+            "rate": 133.72553970132046
         }
+    },
+    "root_group": {
+        "checks": {
+            "booking list returns HTTP 200": {
+                "name": "booking list returns HTTP 200",
+                "path": "::booking list returns HTTP 200",
+                "id": "89270bb3d4a500141608d3841c2edb77",
+                "passes": 47,
+                "fails": 0
+            },
+            "booking list contains data array": {
+                "passes": 47,
+                "fails": 0,
+                "name": "booking list contains data array",
+                "path": "::booking list contains data array",
+                "id": "60e8e5f49fc759c643498acc516688f7"
+            },
+            "booking list contains count": {
+                "passes": 47,
+                "fails": 0,
+                "name": "booking list contains count",
+                "path": "::booking list contains count",
+                "id": "a03df5aa3cf5f8976951f21cf04a368c"
+            },
+            "booking list contains booking fields": {
+                "fails": 0,
+                "name": "booking list contains booking fields",
+                "path": "::booking list contains booking fields",
+                "id": "3a897d053002bb3f8c0d9e0f4d52d230",
+                "passes": 47
+            },
+            "booking detail returns HTTP 200": {
+                "id": "cf2c9aeb92bb31cef2f790dc874d3dc8",
+                "passes": 5,
+                "fails": 0,
+                "name": "booking detail returns HTTP 200",
+                "path": "::booking detail returns HTTP 200"
+            },
+            "booking detail returns requested ID": {
+                "name": "booking detail returns requested ID",
+                "path": "::booking detail returns requested ID",
+                "id": "7c2665495b2456892096526d4fa5620b",
+                "passes": 5,
+                "fails": 0
+            },
+            "booking detail contains customer name": {
+                "id": "d8e998a8e196f8528ef98bafe93d9815",
+                "passes": 5,
+                "fails": 0,
+                "name": "booking detail contains customer name",
+                "path": "::booking detail contains customer name"
+            },
+            "booking detail contains email": {
+                "name": "booking detail contains email",
+                "path": "::booking detail contains email",
+                "id": "e36b4af9fc927e8c11ab3227ea790407",
+                "passes": 5,
+                "fails": 0
+            },
+            "booking detail contains valid price": {
+                "name": "booking detail contains valid price",
+                "path": "::booking detail contains valid price",
+                "id": "0c367aa56b70e9afcc0286c54757790f",
+                "passes": 5,
+                "fails": 0
+            },
+            "booking creation returns HTTP 201": {
+                "name": "booking creation returns HTTP 201",
+                "path": "::booking creation returns HTTP 201",
+                "id": "1bfba3ef2c8c438062ded03fbf583329",
+                "passes": 8,
+                "fails": 0
+            },
+            "created booking has an ID": {
+                "fails": 0,
+                "name": "created booking has an ID",
+                "path": "::created booking has an ID",
+                "id": "849f4848f8e4ed4b2f5c99cf98b7bdb5",
+                "passes": 8
+            },
+            "created booking preserves customer name": {
+                "fails": 0,
+                "name": "created booking preserves customer name",
+                "path": "::created booking preserves customer name",
+                "id": "d7bfa370b11f09108541ad9d677e9417",
+                "passes": 8
+            },
+            "created booking preserves email": {
+                "name": "created booking preserves email",
+                "path": "::created booking preserves email",
+                "id": "c61cea25f2a9f6fc43c3b7e74a990d9b",
+                "passes": 8,
+                "fails": 0
+            },
+            "created booking has non-negative price": {
+                "name": "created booking has non-negative price",
+                "path": "::created booking has non-negative price",
+                "id": "58ef2d3eeaa5eca7fd06d42e7498696e",
+                "passes": 8,
+                "fails": 0
+            },
+            "created booking can be deleted": {
+                "fails": 0,
+                "name": "created booking can be deleted",
+                "path": "::created booking can be deleted",
+                "id": "2fc71bce539410846b9b0ac4e761475c",
+                "passes": 8
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {}
     }
 }

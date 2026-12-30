@@ -1,377 +1,399 @@
-# QA-04 — Performance Testing and Analysis Report
+# Performance Test Report
+
+## QA Project 4: Performance Testing and Analysis
+
+**System under test:** Booking REST API
+**Performance tool:** k6 2.4.0
+**API framework:** Express / TypeScript
+**Database:** PostgreSQL 16
+**Test environment:** Local macOS / Docker / Colima
+
+---
 
 ## 1. Executive Summary
 
-This project evaluated the performance of a locally hosted Booking API built with Node.js, Express, TypeScript and PostgreSQL 16.
+This report documents the performance evaluation of a locally deployed Booking API backed by PostgreSQL.
 
-Grafana k6 was used to execute smoke, baseline, load, stress, spike and endurance tests against a dataset containing 10,000 synthetic booking records.
+The testing programme included:
 
-Across the six test profiles:
+- Smoke testing.
+- Baseline testing.
+- Load testing.
+- Stress testing.
+- Spike testing.
+- Endurance testing.
 
-- All recorded checks passed (100%).
+The revised workload introduced a mixed request profile consisting of booking-list retrieval, individual booking retrieval, and booking creation/deletion.
+
+Across the six revised test executions:
+
+- 74,003 HTTP requests were recorded.
+- 67,327 iterations were completed.
 - No failed HTTP requests were recorded.
-- All automated k6 thresholds passed.
-- The highest tested concurrency was 150 virtual users.
-- The highest observed throughput was approximately 96.78 requests per second.
-- The highest p95 response time was 11.10 ms.
+- All functional checks passed.
+- The highest observed p95 response time was approximately 7.60 ms.
+- All configured performance thresholds passed.
 
-The results indicate that the API performed consistently under the tested local conditions. However, the tests did not establish the system's breaking point or prove production capacity.
+These findings demonstrate strong performance under the tested local conditions. They do not establish production capacity or prove the system's saturation point.
 
-## 2. System Under Test
+## 2. Test Objectives
 
-The system consisted of:
+The objectives were to:
 
-- Node.js and Express API.
-- TypeScript application code.
-- PostgreSQL 16 database.
-- Docker container managed through Colima.
-- Grafana k6 load generator.
+1. Establish baseline API performance.
+2. Evaluate response times under increasing workloads.
+3. Assess behaviour under high traffic.
+4. Examine recovery behaviour after a sudden traffic increase.
+5. Evaluate stability during sustained execution.
+6. Validate API responses while performance load was generated.
+7. Define measurable performance acceptance criteria.
+8. Produce reusable test evidence.
+9. Support automated performance smoke testing through CI.
 
-### Architecture
-
-```text
-                 k6 Load Generator
-                        |
-                        | HTTP Requests
-                        v
-                Booking API
-             Node.js / Express
-                 Port 3000
-                        |
-                        | SQL Queries
-                        v
-                 PostgreSQL 16
-                 Docker / Colima
-                 Host Port 5433
-                        |
-                        v
-                10,000 Bookings
-```
-
-### Test Environment
+## 3. Test Environment
 
 | Component | Configuration |
 |---|---|
 | Operating system | macOS Sequoia 15.8.3 |
-| Hardware architecture | Intel x86_64 |
+| Hardware | MacBook Pro 2019 Intel |
+| CPU architecture | x86_64 |
 | System memory | 16 GB |
-| API runtime | Node.js |
+| Runtime | Node.js |
 | API framework | Express |
 | Language | TypeScript |
 | Database | PostgreSQL 16 |
+| Database runtime | Docker / Colima |
+| API port | 3000 |
+| PostgreSQL host port | 5433 |
 | Database records | 10,000 synthetic bookings |
-| Database connection pool | Maximum 10 |
-| Load testing tool | Grafana k6 2.4.0 |
-| Container runtime | Docker / Colima |
+| Connection pool maximum | 10 |
+| Performance tool | k6 2.4.0 |
 
-## 3. Workload Model
+The API and database were executed locally. Consequently, the results include the influence of the host machine, container runtime, database configuration, and local networking.
 
-The primary workload was read-heavy:
+## 4. System Under Test
 
-| Operation | Distribution |
+The system consists of an Express-based Booking API connected to PostgreSQL through a connection pool.
+
+The API supports:
+
+- Health checks.
+- Database health checks.
+- Paginated booking retrieval.
+- Individual booking retrieval.
+- Booking creation.
+- Full booking updates.
+- Partial booking updates.
+- Booking deletion.
+
+The database contains 10,000 synthetic booking records.
+
+The list endpoint returns a paginated response containing a count, limit, offset, and booking data.
+
+## 5. Workload Model
+
+### 5.1 Revised request distribution
+
+The revised workload uses the following distribution:
+
+| Operation | Percentage |
 |---|---:|
-| Retrieve paginated bookings | 80% |
-| Retrieve individual booking | 20% |
+| Paginated booking list | 80% |
+| Individual booking retrieval | 10% |
+| Booking creation and deletion | 10% |
 
-The smoke test used a simplified 50/50 distribution.
+The write operation performs the following sequence:
 
-Each primary workload iteration performed one HTTP request followed by a one-second sleep.
+1. Generate a unique booking payload.
+2. Submit a POST request.
+3. Validate the creation response.
+4. Extract the generated booking ID.
+5. Delete the created booking.
+6. Validate the deletion response.
 
-Write operations were excluded from the performance workload.
+This provides mixed read/write coverage without intentionally accumulating test-created records.
 
-## 4. Test Execution Summary
+### 5.2 Workload profiles
 
-Six test profiles were executed.
+| Test | Execution model | Duration |
+|---|---|---|
+| Smoke | 1 VU, continuous execution | 30 seconds |
+| Baseline | 1 VU, 1-second think time | 1 minute |
+| Load | Ramping arrival rate, target up to 60 iterations/sec | 5 minutes |
+| Stress | Ramping arrival rate, target up to 200 iterations/sec | 4 minutes 30 seconds |
+| Spike | Rapid ramp from 20 to 150 iterations/sec | 2 minutes 20 seconds |
+| Endurance | 10 VUs, 1-second think time | 10 minutes |
 
-| Test | Peak VUs | Requests | p95 | Failed requests |
-|---|---:|---:|---:|---:|
-| Smoke | 1 | 60 | 7.56 ms | 0% |
-| Baseline | 1 | 60 | 6.65 ms | 0% |
-| Load | 50 | 7,592 | 10.05 ms | 0% |
-| Stress | 150 | 29,092 | 11.10 ms | 0% |
-| Spike | 150 | 10,850 | 10.99 ms | 0% |
-| Endurance | 10 | 5,962 | 9.47 ms | 0% |
-
-All six executions recorded a 100% check success rate.
+The arrival-rate executor controls the rate at which iterations are started. It does not directly represent concurrent users.
 
-### 4.1 Smoke Test
+The smoke profile has no think-time delay. It is therefore a rapid functional/performance smoke profile rather than a realistic simulation of human user behaviour.
 
-**Configuration**
-- 1 virtual user.
-- 30 seconds.
-- 50% booking-list and 50% booking-detail requests.
+## 6. Acceptance Criteria
 
-**Results**
+The revised workload applies these thresholds:
 
-| Metric | Result |
-|---|---:|
-| Total requests | 60 |
-| Checks passed | 100% |
-| Failed requests | 0% |
-| Average response time | 4.67 ms |
-| Median response time | 4.24 ms |
-| p90 | 5.92 ms |
-| p95 | 7.56 ms |
-| Maximum response time | 22.40 ms |
+| Metric | Threshold |
+|---|---|
+| HTTP request failure rate | Below 1% |
+| HTTP request duration p95 | Below 100 ms |
+| Functional check success rate | At least 99% |
 
-**Assessment**
-
-The smoke test confirmed that the API endpoints and k6 test script operated successfully under minimal concurrency.
-
-### 4.2 Baseline Test
-
-**Configuration**
-- 1 virtual user.
-- 1 minute.
-- 80/20 read workload.
+These are project-specific acceptance criteria for the local environment.
 
-**Results**
+They should not be presented as production SLAs without further business and operational requirements.
 
-| Metric | Result |
-|---|---:|
-| Total requests | 60 |
-| Checks passed | 100% |
-| Failed requests | 0% |
-| Average response time | 5.44 ms |
-| Median response time | 4.61 ms |
-| p90 | 5.70 ms |
-| p95 | 6.65 ms |
-| Maximum response time | 42.67 ms |
-| Throughput | 0.992 requests/sec |
+## 7. Test Results
 
-**Assessment**
+### 7.1 Revised workload results
 
-The baseline established the initial response-time behaviour under minimal concurrency.
+| Test | Requests | Requests/sec | p95 | HTTP failure rate | Checks |
+|---|---:|---:|---:|---:|---:|
+| Smoke | 11,918 | 397.25 | 3.06 ms | 0% | 100% |
+| Baseline | 68 | 1.13 | 5.81 ms | 0% | 100% |
+| Load | 12,007 | 40.02 | 5.37 ms | 0% | 100% |
+| Stress | 30,366 | 112.46 | 4.54 ms | 0% | 100% |
+| Spike | 13,089 | 93.49 | 4.57 ms | 0% | 100% |
+| Endurance | 6,555 | 10.91 | 7.60 ms | 0% | 100% |
 
-### 4.3 Load Test
-
-**Configuration**
-- Maximum 50 virtual users.
-- Gradual concurrency increase.
-- Approximately 5 minutes.
-- 80/20 read workload.
+### 7.2 Detailed observations
 
-**Results**
+**Smoke testing**
 
-| Metric | Result |
-|---|---:|
-| Total requests | 7,592 |
-| Checks passed | 100% |
-| Failed requests | 0% |
-| Average response time | 6.27 ms |
-| Median response time | 5.97 ms |
-| p90 | 9.01 ms |
-| p95 | 10.05 ms |
-| Maximum response time | 87.18 ms |
-| Throughput | 25.30 requests/sec |
+- 11,918 HTTP requests.
+- Approximately 397.25 requests per second.
+- p95 response time: 3.06 ms.
+- Zero failed HTTP requests.
+- 46,650 successful checks.
 
-**Assessment**
+The high request rate is a consequence of continuous execution without think time and should not be treated as realistic user traffic.
 
-The API handled the tested load of up to 50 virtual users without recorded HTTP failures. The p95 response time remained well below the provisional 500 ms target.
+**Baseline testing**
 
-### 4.4 Stress Test
+- 68 HTTP requests.
+- Approximately 1.13 requests per second.
+- p95 response time: 5.81 ms.
+- Zero failed HTTP requests.
+- 261 successful checks.
 
-**Configuration**
-- Maximum 150 virtual users.
-- Stages at 75, 100 and 150 VUs.
-- Approximately 5 minutes.
-- 80/20 read workload.
+This provides the low-load reference point for the revised workload.
 
-**Results**
+**Load testing**
 
-| Metric | Result |
-|---|---:|
-| Total requests | 29,092 |
-| Checks passed | 100% |
-| Failed requests | 0% |
-| Average response time | 6.20 ms |
-| Median response time | 5.09 ms |
-| p90 | 8.92 ms |
-| p95 | 11.10 ms |
-| Maximum response time | 140.06 ms |
-| Throughput | 96.784 requests/sec |
+- 12,007 HTTP requests.
+- Approximately 40.02 requests per second.
+- p95 response time: 5.37 ms.
+- Zero failed HTTP requests.
+- 46,971 successful checks.
+- Maximum observed active VUs: 3.
 
-**Assessment**
+The system handled the configured arrival-rate stages without observed HTTP failures.
 
-The system handled the highest tested concurrency of 150 virtual users without recorded HTTP failures.
+**Stress testing**
 
-No saturation point or breaking point was identified within the tested range. This does not establish the maximum capacity of the system.
+- 30,366 HTTP requests.
+- Approximately 112.46 requests per second.
+- p95 response time: 4.54 ms.
+- Zero failed HTTP requests.
+- 118,654 successful checks.
+- Maximum observed active VUs: 14.
 
-### 4.5 Spike Test
+The highest configured target was 200 iterations per second. The reported 112.46 requests per second is the average throughput across the entire test, not the achieved peak-stage rate.
 
-**Configuration**
-- Initial 5 virtual users.
-- Rapid increase to 150 VUs.
-- One-minute hold at peak concurrency.
-- Rapid reduction back to 5 VUs.
-- Approximately 2 minutes 20 seconds.
+**Spike testing**
 
-**Results**
+- 13,089 HTTP requests.
+- Approximately 93.49 requests per second.
+- p95 response time: 4.57 ms.
+- Zero failed HTTP requests.
+- 51,185 successful checks.
+- Maximum observed active VUs: 13.
 
-| Metric | Result |
-|---|---:|
-| Total requests | 10,850 |
-| Checks passed | 100% |
-| Failed requests | 0% |
-| Average response time | 5.94 ms |
-| Median response time | 5.13 ms |
-| p90 | 8.95 ms |
-| p95 | 10.99 ms |
-| Maximum response time | 98.19 ms |
-| Throughput | 76.957 requests/sec |
+The workload rapidly increased its arrival-rate target and later returned to the lower target.
 
-**Assessment**
+The aggregate results show no HTTP failures during the test. They do not independently establish recovery time at every stage.
 
-No HTTP failures were recorded during the aggregate spike execution.
+**Endurance testing**
 
-However, the aggregate summary does not provide sufficient time-series evidence to prove how quickly the system recovered after the traffic increase.
+- 6,555 HTTP requests.
+- Approximately 10.91 requests per second.
+- p95 response time: 7.60 ms.
+- Zero failed HTTP requests.
+- 25,649 successful checks.
+- 10 VUs maintained for 10 minutes.
 
-### 4.6 Endurance Test
+The test recorded the highest p95 latency among the six revised profiles, but this remained well below the configured 100 ms limit.
 
-**Configuration**
-- 10 virtual users.
-- 10 minutes.
-- 80/20 read workload.
+## 8. Performance Analysis
 
-**Results**
+### 8.1 Response-time behaviour
 
-| Metric | Result |
-|---|---:|
-| Total requests | 5,962 |
-| Checks passed | 100% |
-| Failed requests | 0% |
-| Average response time | 6.19 ms |
-| Median response time | 5.80 ms |
-| p90 | 8.53 ms |
-| p95 | 9.47 ms |
-| Maximum response time | 89.36 ms |
-| Throughput | 9.925 requests/sec |
+The highest observed p95 latency was approximately 7.60 ms during endurance testing.
 
-**Assessment**
+All six tests remained below the configured p95 threshold of 100 ms.
 
-The API completed the ten-minute endurance test without recorded HTTP failures.
+This indicates that the API maintained low observed response times under the tested workload profiles.
 
-However, the aggregate results alone cannot establish whether memory usage remained stable throughout the test or whether gradual resource growth occurred.
+### 8.2 Throughput behaviour
 
-## 5. Performance Threshold Evaluation
+The stress test recorded approximately 112.46 HTTP requests per second across its complete execution.
 
-The provisional project-level acceptance criteria were:
+The spike test recorded approximately 93.49 HTTP requests per second across its complete execution.
 
-| Metric | Target | Observed outcome | Assessment |
-|---|---|---|---|
-| p95 response time | Below 500 ms | Highest observed: 11.10 ms | Passed |
-| p99 response time | Below 1,000 ms | Not included in recorded summary figures | Not independently verified |
-| HTTP failure rate | Below 1% | 0% across all tests | Passed |
-| Check success rate | At least 99% | 100% across all tests | Passed |
+These are aggregate rates, not peak-stage throughput measurements.
 
-The automated k6 scripts enforced:
-- p95 response time below 500 ms.
-- HTTP failure rate below 1%.
+The arrival-rate target is measured in iterations per second. Since an iteration may perform one or more HTTP requests, iteration rate and request rate are not interchangeable.
 
-The p99 target was not independently enforced or verified in this report.
+### 8.3 Reliability
 
-## 6. Resource Utilisation Observations
+All six revised tests recorded a zero HTTP request failure rate.
 
-A point-in-time resource snapshot was collected after the endurance test.
+All functional checks passed.
 
-### PostgreSQL Container
+This indicates that the API continued returning responses that satisfied the defined test assertions during these executions.
 
-| Metric | Observed value |
-|---|---:|
-| CPU utilisation | 0.00% |
-| Memory usage | 37.86 MiB |
-| Memory limit | 1.92 GiB |
-| Memory utilisation | 1.93% |
-| Processes | 6 |
+### 8.4 Threshold evaluation
 
-### API Process
+All configured thresholds passed.
 
-| Metric | Observed value |
-|---|---:|
-| CPU utilisation | 0.0% |
-| Memory utilisation | 0.5% |
-| Resident memory (RSS) | 83,740 KiB |
+The exported k6 summary uses Boolean threshold values where:
 
-### Database Activity
+- `false` means the threshold was not violated.
+- `true` means the threshold was violated.
 
-A database activity snapshot showed one active session at the time of inspection. This was a point-in-time observation and does not establish sustained database activity or connection pool saturation.
+This convention is important when interpreting the machine-readable JSON summaries.
 
-### Interpretation
+The `http_req_failed` metric is also a Rate metric representing failed-request samples. Its `value` is the actual failure proportion. A value of zero means no failed HTTP requests were recorded.
 
-The observed resource usage was low at the time of inspection.
+### 8.5 Dropped iterations
 
-These measurements were collected after the endurance test, not continuously during execution. They therefore cannot establish peak resource consumption, resource trends, memory leaks or database bottlenecks.
+The inspected summary JSON files do not contain a `dropped_iterations` metric.
 
-## 7. Findings
+This report therefore does not claim a verified zero dropped-iteration count. The absence of that metric in the exported summaries is recorded as an evidence limitation.
 
-### Finding 1 — Consistent response times within the tested range
+## 9. Historical Results
 
-The highest observed p95 response time was 11.10 ms at 150 virtual users.
+Earlier performance runs used a different workload model.
 
-This remained substantially below the provisional 500 ms target.
+The original result files have been preserved under:
 
-### Finding 2 — No HTTP failures recorded
+`results/archive/legacy-think-time/`
 
-All six test profiles recorded a 0% HTTP failure rate and 100% check success.
+The previous workload results included:
 
-### Finding 3 — No saturation point identified
+| Test | Historical requests | Historical p95 |
+|---|---:|---:|
+| Baseline | 60 | 6.65 ms |
+| Load | 7,592 | 10.05 ms |
+| Stress | 29,092 | 11.10 ms |
+| Spike | 10,850 | 10.99 ms |
+| Endurance | 5,962 | 9.47 ms |
 
-The stress test reached 150 virtual users without recorded HTTP failures.
+These results are retained to preserve the project's development history.
 
-The actual maximum sustainable capacity remains unknown because the test did not continue beyond this concurrency level or establish a breaking point.
+They should not be interpreted as a controlled before-and-after performance improvement because the workload distribution and execution model changed.
 
-### Finding 4 — Resource evidence is insufficient for bottleneck identification
+A valid comparative benchmark would require the same environment, dataset, workload, duration, and execution conditions.
 
-Post-test snapshots showed low CPU and memory usage. However, continuous resource monitoring was not performed.
+## 10. Findings
 
-There is insufficient evidence to identify CPU, memory, database connections or query execution as the limiting factor.
+### Positive findings
 
-### Finding 5 — Recovery and endurance trends require time-series evidence
+1. All six revised test profiles recorded zero failed HTTP requests.
+2. All functional checks passed.
+3. All p95 measurements remained below the configured 100 ms threshold.
+4. The API supported the tested mixed read/write workload.
+5. The revised scripts provide reusable workload logic.
+6. Machine-readable JSON summaries were generated.
+7. The project includes a CI smoke-testing workflow.
 
-Aggregate spike and endurance summaries cannot independently demonstrate recovery time or long-term resource stability.
+### Areas requiring further investigation
 
-## 8. Engineering Recommendations
+1. The system's actual saturation point has not been identified.
+2. Peak-stage throughput was not independently extracted from the aggregate summaries.
+3. Detailed CPU, memory, and PostgreSQL resource time-series evidence is insufficient to identify every possible bottleneck.
+4. Recovery time after the spike has not been measured independently.
+5. The workload remains predominantly read-oriented.
+6. The local execution environment limits the generalizability of the findings.
 
-1. **Introduce continuous monitoring:** Capture API CPU, memory, PostgreSQL activity and connection pool utilisation throughout test execution.
+## 11. Risks and Limitations
 
-2. **Collect time-series performance data:** Use k6 time-series output to investigate response-time changes during spike and endurance tests.
+| Risk or limitation | Potential effect |
+|---|---|
+| Local test environment | Results may differ significantly in production |
+| Docker/Colima resource limits | Container resource allocation may influence performance |
+| Synthetic dataset | Does not represent every production data distribution |
+| Read-dominant workload | May underrepresent write contention |
+| Continuous smoke execution | Does not represent realistic user behaviour |
+| Limited resource monitoring | Makes bottleneck attribution difficult |
+| No confirmed breaking point | Maximum sustainable capacity remains unknown |
+| Different historical workload | Prevents direct before/after performance claims |
 
-3. **Investigate database query efficiency:** Use PostgreSQL `EXPLAIN ANALYZE` to inspect query plans and identify potential indexing or query optimisation opportunities.
+## 12. Recommendations
 
-4. **Expand stress testing carefully:** In a suitably provisioned environment, increase concurrency beyond 150 VUs to investigate the system's actual capacity boundary.
+### Application and database
 
-5. **Evaluate write workloads:** Introduce separate performance tests for booking creation, updates and deletion.
+- Monitor query execution plans.
+- Review database indexes against actual query patterns.
+- Monitor connection-pool saturation.
+- Capture PostgreSQL connection and query statistics.
+- Evaluate performance with larger datasets.
 
-6. **Test larger datasets:** Compare performance with substantially larger synthetic datasets to investigate scaling behaviour.
+### Performance testing
 
-7. **Establish production-relevant SLAs:** Define realistic latency, throughput and availability targets based on expected traffic and business requirements.
+- Add more realistic think-time distributions.
+- Increase write workload coverage.
+- Record peak-stage throughput.
+- Capture dropped iterations explicitly.
+- Run controlled capacity tests to identify the breaking point.
+- Measure recovery time after spikes.
+- Collect CPU, memory, and database metrics throughout each run.
 
-8. **Integrate performance smoke testing into CI:** Run a lightweight performance check to detect major regressions during future changes.
+### CI/CD
 
-## 9. Risks and Limitations
+- Run the smoke test on pull requests and relevant branch updates.
+- Preserve CI performance summaries as artifacts.
+- Introduce performance regression comparisons over time.
+- Keep performance thresholds aligned with documented acceptance criteria.
 
-The following limitations apply to the results:
+## 13. CI Integration
 
-- The API and load generator shared the same local machine.
-- Docker/Colima operated with approximately 1.92 GiB of available container memory.
-- The workload used synthetic booking records.
-- The workload focused on read operations.
-- The test environment did not represent a production deployment.
-- Database caching may have influenced repeated query performance.
-- Resource monitoring was limited to point-in-time snapshots.
-- The tests did not identify the actual breaking point.
-- The tests did not establish production-scale capacity or availability.
+The repository includes a GitHub Actions performance smoke workflow.
 
-The findings should therefore be interpreted as controlled local performance observations, not production performance guarantees.
+The workflow is designed to:
 
-## 10. Conclusion
+1. Provision PostgreSQL.
+2. Initialize the schema and seed data.
+3. Build and start the API.
+4. Wait for the database health endpoint.
+5. Execute the k6 smoke test.
+6. Upload the smoke summary as an artifact.
 
-The Booking API demonstrated consistent performance across smoke, baseline, load, stress, spike and endurance testing under the recorded local environment.
+Artifact name:
 
-All six executions recorded 100% check success and zero failed HTTP requests. The highest tested concurrency was 150 virtual users, with a maximum observed p95 response time of 11.10 ms.
+`performance-smoke-results`
 
-The results provide evidence that the application performed well within the tested workload and environment.
+Retention:
 
-Further investigation using continuous resource monitoring, time-series analysis, larger datasets and higher concurrency is required before making stronger claims about capacity, bottlenecks or production readiness.
+30 days.
 
-**Overall conclusion:** The project successfully established a repeatable local performance-testing exercise and produced measurable evidence for evaluating API behaviour under different workload profiles.
+The revised smoke test has passed locally. A fresh CI execution after committing the revised scripts is required to verify the updated pipeline.
+
+## 14. Overall Conclusion
+
+The revised performance-testing programme evaluated the Booking API using six workload profiles.
+
+The results showed:
+
+- Zero failed HTTP requests.
+- 100% successful functional checks.
+- p95 response times below 100 ms across all six profiles.
+- Successful execution of mixed read and write operations.
+- Machine-readable performance evidence.
+
+The findings indicate that the application performed well under the specific local test conditions.
+
+However, the results do not establish production readiness, maximum capacity, or the absence of infrastructure bottlenecks.
+
+Further testing with controlled resource monitoring, larger workloads, realistic user behaviour, and a dedicated environment would be required to make those conclusions.
+
+The project demonstrates a structured performance-testing process, measurable acceptance criteria, reusable k6 workloads, result preservation, and CI integration.
